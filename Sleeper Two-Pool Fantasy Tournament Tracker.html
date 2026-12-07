@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Two-Pool Fantasy Football Championship Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar for sleek sports broadcast look */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .bracket-connector {
+      position: relative;
+    }
+    @media (min-width: 1024px) {
+      .bracket-connector-right::after {
+        content: '';
+        position: absolute;
+        right: -1.5rem;
+        top: 50%;
+        width: 1.5rem;
+        height: 2px;
+        background-color: #334155;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Banner (Replaces alert/confirm) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation & Broadcast Header -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+        <!-- Brand & Title -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-950/50 border border-emerald-400/30 shrink-0">
+              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 4.972m0 0a6.726 6.726 0 01-2.749 1.35m0 0a6.772 6.772 0 01-3.044 0" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 id="tournamentTitle" class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Unified Championship Hub</h1>
+                <span id="nflStateBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-emerald-400 border border-slate-700">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  Loading NFL State...
+                </span>
+              </div>
+              <p id="tournamentSubtitle" class="text-xs text-slate-400 mt-0.5">20-Team Two-Pool Invitational • Weeks 15–17 Playoffs</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="text-right hidden sm:block mr-1">
+            <div class="text-[11px] text-slate-400">Last Synced</div>
+            <div id="lastUpdatedText" class="text-xs font-mono text-slate-300">--:--:--</div>
+          </div>
+
+          <button id="refreshBtn" onclick="loadAllData(true)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer">
+            <svg id="refreshIcon" class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            <span>Refresh Live Data</span>
+          </button>
+
+          <button id="shareLinkBtn" onclick="copyShareableUrl()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer" title="Copy direct link including any custom playoff settings">
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+            </svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+
+          <button id="adminToggleBtn" onclick="handleCommissionerClick()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 active:scale-[0.98] text-amber-300 text-xs font-semibold border border-amber-500/30 transition cursor-pointer">
+            <svg id="adminLockIcon" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+            <span id="adminBtnLabel">Commissioner</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-px -mb-px no-scrollbar" aria-label="Tournament Views">
+        <button onclick="switchTab('bracket')" id="tab-bracket" class="nav-tab whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-emerald-400 text-emerald-400 flex items-center gap-2 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+          </svg>
+          Playoff Bracket (Wks 15–17)
+        </button>
+
+        <button onclick="switchTab('pools')" id="tab-pools" class="nav-tab whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+          </svg>
+          Pool Standings (Wks 1–14)
+        </button>
+
+        <button onclick="switchTab('combined')" id="tab-combined" class="nav-tab whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+          All 20 Teams Leaderboard
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Error / Alert Banner -->
+    <div id="errorBanner" class="hidden rounded-2xl bg-rose-950/60 border border-rose-500/40 p-4 flex items-start gap-3">
+      <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+      </svg>
+      <div class="flex-1">
+        <h3 class="text-sm font-bold text-rose-200">Unable to load Sleeper League data</h3>
+        <p id="errorBannerMsg" class="text-xs text-rose-300 mt-1">Please verify both League IDs are valid 2025/2026 Sleeper league IDs.</p>
+      </div>
+      <button onclick="loadAllData(true)" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-semibold border border-rose-500/30 cursor-pointer">Retry</button>
+    </div>
+
+    <!-- Custom Commissioner Override Active Indicator -->
+    <div id="overrideActiveBanner" class="hidden rounded-2xl bg-amber-950/40 border border-amber-500/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[11px] font-bold uppercase tracking-wider border border-amber-500/30">Custom Bracket Active</span>
+        <span class="text-xs text-amber-100/90">Commissioner overrides are currently applied to one or more playoff slots.</span>
+      </div>
+      <button onclick="openCommissionerPanel()" class="text-xs font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer">Inspect Settings</button>
+    </div>
+
+    <!-- Tournament Rules & Seeding Explainer Card (Collapsible / Always Accessible) -->
+    <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl">
+      <button onclick="toggleRulesAccordion()" class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-800/40 transition cursor-pointer">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-xs">i</span>
+          <div>
+            <h2 class="text-sm font-bold text-white">Tournament Format & Unified Playoff Seeding Rules</h2>
+            <p class="text-xs text-slate-400 hidden sm:block">Top 3 from each 10-team pool advance • Pool #1 seeds earn 1 & 2 Byes • Seeds 3–6 ranked strictly by Points For (PF)</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-semibold text-slate-400">
+          <span id="rulesToggleLabel">Hide Rules</span>
+          <svg id="rulesChevron" class="w-4 h-4 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </div>
+      </button>
+
+      <div id="rulesContent" class="px-5 pb-5 pt-2 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div class="rounded-xl bg-slate-950/70 p-3.5 border border-slate-800/80 space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-sky-400 uppercase tracking-wider text-[11px]">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            1. Regular Season (Weeks 1–14)
+          </div>
+          <p class="text-slate-300 leading-relaxed">
+            Twenty teams compete across two separate 10-team Sleeper pools (<span class="text-blue-400 font-semibold">Pool 1</span> & <span class="text-purple-400 font-semibold">Pool 2</span>). At the end of Week 14, the <strong>top 3 teams</strong> from each pool qualify for the unified 6-team championship playoffs.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-slate-950/70 p-3.5 border border-slate-800/80 space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-amber-400 uppercase tracking-wider text-[11px]">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            2. Unified Seeding & Byes
+          </div>
+          <ul class="text-slate-300 space-y-1 leading-relaxed list-disc list-inside">
+            <li><strong class="text-amber-300">Seeds #1 & #2 (First-Round Bye):</strong> Awarded to the two Pool #1 seeds, ordered 1st vs. 2nd by total Regular Season Points For (PF).</li>
+            <li><strong class="text-emerald-300">Seeds #3, #4, #5 & #6:</strong> The remaining 4 qualifiers (Pool #2 & #3 finishers) are ranked 3 through 6 strictly by <strong>total PF</strong> regardless of pool or record.</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-slate-950/70 p-3.5 border border-slate-800/80 space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-emerald-400 uppercase tracking-wider text-[11px]">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            3. Playoff Schedule (Weeks 15–17)
+          </div>
+          <ul class="text-slate-300 space-y-1 leading-relaxed">
+            <li><strong>Week 15 Quarterfinals:</strong> #3 vs. #6 &amp; #4 vs. #5 (#1 &amp; #2 on Bye).</li>
+            <li id="reseedRuleSummary"><strong>Week 16 Semifinals:</strong> #1 vs. Winner of #4/#5 &amp; #2 vs. Winner of #3/#6.</li>
+            <li><strong>Week 17 Championship:</strong> Semifinal winners battle for the Unified Trophy. Click any matchup card to inspect live Sleeper lineups.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Skeleton -->
+    <div id="loadingSkeleton" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="h-80 rounded-2xl bg-slate-900/80 border border-slate-800 animate-pulse"></div>
+        <div class="h-80 rounded-2xl bg-slate-900/80 border border-slate-800 animate-pulse"></div>
+        <div class="h-80 rounded-2xl bg-slate-900/80 border border-slate-800 animate-pulse"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 1: PLAYOFF BRACKET (WEEKS 15-17) -->
+    <div id="view-bracket" class="hidden space-y-8">
+
+      <!-- Week Status Pills & Quick Round Focus -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            <span>Championship Playoff Bracket</span>
+            <span id="bracketModePill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Fixed Bracket</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Click any matchup card to view starting lineups, bench points, and player breakdowns.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-300 border border-blue-500/20 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+            <span id="pool1ShortName">Pool 1</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            <span id="pool2ShortName">Pool 2</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- 3-Column Visual Playoff Bracket -->
+      <div id="bracketGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Unified Top 6 Playoff Seeds Breakdown Table -->
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl">
+        <div class="px-5 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white">Unified Top 6 Playoff Seeding Breakdown</h3>
+            <p class="text-xs text-slate-400">How the top 3 qualifiers from each pool stack up entering Week 15</p>
+          </div>
+          <span class="text-xs font-mono text-slate-400">Tiebreaker: Regular Season PF</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-950/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-4">Playoff Seed</th>
+                <th class="py-3 px-4">Team & Manager</th>
+                <th class="py-3 px-4">Origin Pool</th>
+                <th class="py-3 px-4 text-center">Pool Finish</th>
+                <th class="py-3 px-4 text-center">Record</th>
+                <th class="py-3 px-4 text-right">Reg. Season PF</th>
+                <th class="py-3 px-4 text-right">Round 1 Status</th>
+              </tr>
+            </thead>
+            <tbody id="top6SeedsTableBody" class="divide-y divide-slate-800/70 text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: POOL STANDINGS (WEEKS 1-14) -->
+    <div id="view-pools" class="hidden space-y-6">
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <!-- Pool 1 Card -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-blue-950/50 to-slate-900 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-extrabold tracking-wide">POOL 1</span>
+              <div>
+                <h2 id="pool1Title" class="text-base font-bold text-white">Pool 1 Standings</h2>
+                <p id="pool1Meta" class="text-xs text-slate-400 font-mono">ID: 1403080870029434880</p>
+              </div>
+            </div>
+            <span class="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">Top 3 Advance</span>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-950/50 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-3 text-center w-12">Rk</th>
+                  <th class="py-3 px-3">Team</th>
+                  <th class="py-3 px-3 text-center">W-L-T</th>
+                  <th class="py-3 px-3 text-right">PF</th>
+                  <th class="py-3 px-3 text-right hidden sm:table-cell">PA</th>
+                  <th class="py-3 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="pool1TableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Pool 2 Card -->
+        <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-purple-950/50 to-slate-900 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-extrabold tracking-wide">POOL 2</span>
+              <div>
+                <h2 id="pool2Title" class="text-base font-bold text-white">Pool 2 Standings</h2>
+                <p id="pool2Meta" class="text-xs text-slate-400 font-mono">ID: 1403102961151782912</p>
+              </div>
+            </div>
+            <span class="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">Top 3 Advance</span>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-950/50 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-3 text-center w-12">Rk</th>
+                  <th class="py-3 px-3">Team</th>
+                  <th class="py-3 px-3 text-center">W-L-T</th>
+                  <th class="py-3 px-3 text-right">PF</th>
+                  <th class="py-3 px-3 text-right hidden sm:table-cell">PA</th>
+                  <th class="py-3 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="pool2TableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- VIEW 3: ALL 20 TEAMS COMBINED LEADERBOARD -->
+    <div id="view-combined" class="hidden space-y-6">
+      <section class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl">
+        <div class="px-5 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">All 20 Teams Combined Power Leaderboard</h2>
+            <p class="text-xs text-slate-400">Unified regular-season comparison across both 10-team leagues</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-400">Sort by:</span>
+            <button onclick="setCombinedSort('pf')" id="sortCombinedPf" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 cursor-pointer">Points For (PF)</button>
+            <button onclick="setCombinedSort('wins')" id="sortCombinedWins" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer">Record (Wins)</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-950/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <th class="py-3 px-4 text-center w-14">Overall</th>
+                <th class="py-3 px-4">Team & Manager</th>
+                <th class="py-3 px-4">Pool</th>
+                <th class="py-3 px-4 text-center">Pool Rank</th>
+                <th class="py-3 px-4 text-center">Record</th>
+                <th class="py-3 px-4 text-right">Points For</th>
+                <th class="py-3 px-4 text-right hidden md:table-cell">Points Against</th>
+                <th class="py-3 px-4 text-right">Playoff Seed</th>
+              </tr>
+            </thead>
+            <tbody id="combinedTableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 bg-slate-950 py-5 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>Powered by live public data from the <span class="text-slate-400 font-semibold">Sleeper API</span></div>
+      <div class="font-mono text-[11px]">Pool 1: <span id="footerPool1">1403080870029434880</span> • Pool 2: <span id="footerPool2">1403102961151782912</span></div>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: MATCHUP ROSTER & LINEUP BREAKDOWN -->
+  <div id="matchupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <div>
+          <span id="modalMatchupRound" class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Week 15 Quarterfinal</span>
+          <h3 id="modalMatchupTitle" class="text-base sm:text-lg font-extrabold text-white">Matchup Lineup Breakdown</h3>
+        </div>
+        <button onclick="closeMatchupModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Scoreboard Header -->
+      <div id="modalScoreboard" class="px-5 py-4 bg-gradient-to-b from-slate-800/50 to-slate-900 border-b border-slate-800">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Lineups Body -->
+      <div id="modalLineupBody" class="p-5 overflow-y-auto flex-1 space-y-6">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: COMMISSIONER PIN LOGIN MODAL -->
+  <div id="pinModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Commissioner Access</h3>
+            <p class="text-xs text-slate-400">Enter PIN to configure bracket overrides</p>
+          </div>
+        </div>
+        <button onclick="closePinModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form onsubmit="submitPin(event)" class="space-y-4">
+        <div>
+          <label for="pinInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Commissioner PIN <span class="text-slate-500 font-normal">(Default: 1234)</span></label>
+          <input type="password" id="pinInput" maxlength="12" placeholder="••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-center text-lg tracking-widest focus:outline-none focus:border-amber-400" required />
+          <p id="pinErrorText" class="text-xs text-rose-400 mt-1.5 hidden">Incorrect PIN. Please try again.</p>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="closePinModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer">Unlock Controls</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: COMMISSIONER CONTROL PANEL -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-amber-950/40 to-slate-900 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-extrabold">ADMIN MODE</span>
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-white">Commissioner Control Panel</h3>
+            <p class="text-xs text-slate-400">Override matchups, toggle re-seeding, or generate a shareable tournament link</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="lockCommissioner()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 cursor-pointer">Lock</button>
+          <button onclick="closeAdminModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-6 text-xs">
+
+        <!-- Section 1: League IDs & Rules -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+          <div>
+            <label class="block font-bold text-blue-400 mb-1">Pool 1 Sleeper League ID</label>
+            <input type="text" id="cfgPool1Id" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono focus:border-blue-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-purple-400 mb-1">Pool 2 Sleeper League ID</label>
+            <input type="text" id="cfgPool2Id" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono focus:border-purple-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Week 16 Semifinal Seeding Format</label>
+            <select id="cfgReseedMode" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white focus:border-emerald-400 focus:outline-none">
+              <option value="fixed">Fixed Bracket (#1 vs Winner 4/5, #2 vs Winner 3/6)</option>
+              <option value="reseed">Dynamic Re-Seed (#1 vs Lowest Remaining Seed)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Change Commissioner PIN</label>
+            <input type="text" id="cfgAdminPin" placeholder="1234" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono focus:border-amber-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Section 2: Manual Playoff Matchup Slot Overrides -->
+        <div class="space-y-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-white">Manual Playoff Slot & Winner Overrides</h4>
+              <p class="text-slate-400">Leave set to "Auto-Seed / Auto-Advance" to follow tournament rules automatically, or force any team into a slot.</p>
+            </div>
+            <button onclick="resetAllOverrides()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold cursor-pointer">Reset All to Auto</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            <!-- Week 15 Slots -->
+            <div class="space-y-2.5 p-3 rounded-xl bg-slate-900 border border-slate-800">
+              <div class="font-bold text-emerald-400 uppercase tracking-wider text-[11px]">Week 15 (Quarterfinals & Byes)</div>
+              <div>
+                <label class="block text-slate-400 mb-1">#1 Seed (Bye)</label>
+                <select id="ovr_bye1" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">#2 Seed (Bye)</label>
+                <select id="ovr_bye2" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div class="pt-1 border-t border-slate-800">
+                <label class="block text-slate-400 mb-1">QF1 Top (#3 Seed)</label>
+                <select id="ovr_qf1_top" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">QF1 Bottom (#6 Seed)</label>
+                <select id="ovr_qf1_bot" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-amber-300/90 mb-1">QF1 Forced Winner</label>
+                <select id="ovr_qf1_win" class="winner-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-200">
+                  <option value="auto">Auto (Higher Wk 15 Score)</option>
+                  <option value="top">Force Top Team</option>
+                  <option value="bot">Force Bottom Team</option>
+                </select>
+              </div>
+              <div class="pt-1 border-t border-slate-800">
+                <label class="block text-slate-400 mb-1">QF2 Top (#4 Seed)</label>
+                <select id="ovr_qf2_top" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">QF2 Bottom (#5 Seed)</label>
+                <select id="ovr_qf2_bot" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-amber-300/90 mb-1">QF2 Forced Winner</label>
+                <select id="ovr_qf2_win" class="winner-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-200">
+                  <option value="auto">Auto (Higher Wk 15 Score)</option>
+                  <option value="top">Force Top Team</option>
+                  <option value="bot">Force Bottom Team</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Week 16 Slots -->
+            <div class="space-y-2.5 p-3 rounded-xl bg-slate-900 border border-slate-800">
+              <div class="font-bold text-sky-400 uppercase tracking-wider text-[11px]">Week 16 (Semifinals)</div>
+              <div>
+                <label class="block text-slate-400 mb-1">SF1 Top (Default: #1 Bye)</label>
+                <select id="ovr_sf1_top" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">SF1 Bottom (Default: QF2/Lowest)</label>
+                <select id="ovr_sf1_bot" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-amber-300/90 mb-1">SF1 Forced Winner</label>
+                <select id="ovr_sf1_win" class="winner-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-200">
+                  <option value="auto">Auto (Higher Wk 16 Score)</option>
+                  <option value="top">Force Top Team</option>
+                  <option value="bot">Force Bottom Team</option>
+                </select>
+              </div>
+              <div class="pt-2 border-t border-slate-800">
+                <label class="block text-slate-400 mb-1">SF2 Top (Default: #2 Bye)</label>
+                <select id="ovr_sf2_top" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">SF2 Bottom (Default: QF1/Highest)</label>
+                <select id="ovr_sf2_bot" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-amber-300/90 mb-1">SF2 Forced Winner</label>
+                <select id="ovr_sf2_win" class="winner-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-200">
+                  <option value="auto">Auto (Higher Wk 16 Score)</option>
+                  <option value="top">Force Top Team</option>
+                  <option value="bot">Force Bottom Team</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Week 17 Championship -->
+            <div class="space-y-2.5 p-3 rounded-xl bg-slate-900 border border-slate-800">
+              <div class="font-bold text-amber-400 uppercase tracking-wider text-[11px]">Week 17 (Championship)</div>
+              <div>
+                <label class="block text-slate-400 mb-1">Finals Top (Default: SF1 Winner)</label>
+                <select id="ovr_final_top" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Finals Bottom (Default: SF2 Winner)</label>
+                <select id="ovr_final_bot" class="override-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"></select>
+              </div>
+              <div>
+                <label class="block text-amber-300/90 mb-1">Championship Forced Winner</label>
+                <select id="ovr_final_win" class="winner-select w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-amber-200">
+                  <option value="auto">Auto (Higher Wk 17 Score)</option>
+                  <option value="top">Force Top Team</option>
+                  <option value="bot">Force Bottom Team</option>
+                </select>
+              </div>
+
+              <div class="pt-3 border-t border-slate-800 space-y-2">
+                <div class="font-bold text-slate-300">Share Custom Bracket</div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                  Saving automatically encodes your settings into the URL hash (<code class="text-amber-300">#config=...</code>). Copy and share that link with your league so everyone sees your exact bracket!
+                </p>
+                <button type="button" onclick="copyShareableUrl()" class="w-full py-2 px-3 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 font-semibold cursor-pointer">
+                  Copy Shareable Config URL
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-950/80 flex items-center justify-end gap-3">
+        <button onclick="closeAdminModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer">Cancel</button>
+        <button onclick="saveCommissionerSettings()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-950/50 cursor-pointer">Save & Apply Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT CONFIGURATION & APPLICATION STATE
+    // =========================================================================
+    const DEFAULT_CONFIG = {
+      pool1Id: '1403080870029434880',
+      pool2Id: '1403102961151782912',
+      reseedMode: 'fixed', // 'fixed' | 'reseed'
+      overrides: {
+        bye1: 'auto',
+        bye2: 'auto',
+        qf1_top: 'auto',
+        qf1_bot: 'auto',
+        qf1_win: 'auto',
+        qf2_top: 'auto',
+        qf2_bot: 'auto',
+        qf2_win: 'auto',
+        sf1_top: 'auto',
+        sf1_bot: 'auto',
+        sf1_win: 'auto',
+        sf2_top: 'auto',
+        sf2_bot: 'auto',
+        sf2_win: 'auto',
+        final_top: 'auto',
+        final_bot: 'auto',
+        final_win: 'auto',
+      }
+    };
+
+    const state = {
+      config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+      nflState: { week: 15, season_type: 'regular', season: '2025' },
+      leagues: { 1: null, 2: null },
+      teams: [], // Unified array of 20 team objects
+      teamsByKey: {}, // Keyed by "1-rosterId" or "2-rosterId"
+      matchups: {
+        15: { 1: {}, 2: {} },
+        16: { 1: {}, 2: {} },
+        17: { 1: {}, 2: {} },
+      },
+      playersCache: null,
+      activeTab: 'bracket',
+      combinedSort: 'pf',
+      rulesOpen: true,
+      currentBracket: null,
+    };
+
+    const SLEEPER_BASE = 'https://api.sleeper.app/v1';
+
+    // =========================================================================
+    // 2. INITIALIZATION & CONFIG PERSISTENCE (URL HASH + LOCALSTORAGE)
+    // =========================================================================
+    function initConfig() {
+      // 1. Check URL Hash first (#config=...) so shared commissioner links work automatically
+      const hash = window.location.hash;
+      if (hash && hash.startsWith('#config=')) {
+        try {
+          const encoded = hash.slice(8);
+          const decoded = JSON.parse(decodeURIComponent(atob(encoded)));
+          state.config = mergeConfig(DEFAULT_CONFIG, decoded);
+          return;
+        } catch (e) {
+          console.warn('Could not parse URL hash config:', e);
+        }
+      }
+
+      // 2. Otherwise check localStorage
+      try {
+        const saved = localStorage.getItem('sleeper_twopool_config_v1');
+        if (saved) {
+          state.config = mergeConfig(DEFAULT_CONFIG, JSON.parse(saved));
+        }
+      } catch (e) {
+        console.warn('Could not load saved config:', e);
+      }
+    }
+
+    function mergeConfig(base, incoming) {
+      return {
+        ...base,
+        ...incoming,
+        overrides: {
+          ...base.overrides,
+          ...(incoming.overrides || {})
+        }
+      };
+    }
+
+    function persistConfigToStorageAndHash() {
+      try {
+        localStorage.setItem('sleeper_twopool_config_v1', JSON.stringify(state.config));
+      } catch (e) {}
+
+      // Encode non-default config into URL hash for effortless sharing
+      const hasCustom =
+        state.config.pool1Id !== DEFAULT_CONFIG.pool1Id ||
+        state.config.pool2Id !== DEFAULT_CONFIG.pool2Id ||
+        state.config.reseedMode !== DEFAULT_CONFIG.reseedMode ||
+        Object.values(state.config.overrides).some(v => v !== 'auto');
+
+      if (hasCustom) {
+        const encoded = btoa(encodeURIComponent(JSON.stringify(state.config)));
+        history.replaceState(null, '', '#config=' + encoded);
+      } else {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
+
+    // =========================================================================
+    // 3. SLEEPER API DATA FETCHING & PROCESSING
+    // =========================================================================
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+      return res.json();
+    }
+
+    async function loadAllData(isManualRefresh = false) {
+      const refreshIcon = document.getElementById('refreshIcon');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
+      document.getElementById('errorBanner').classList.add('hidden');
+
+      try {
+        const p1Id = state.config.pool1Id.trim();
+        const p2Id = state.config.pool2Id.trim();
+
+        // Fetch NFL state, both leagues, rosters, users, and playoff weeks 15-17 in parallel
+        const [
+          nflState,
+          l1Info, l1Rosters, l1Users,
+          l2Info, l2Rosters, l2Users,
+          l1W15, l1W16, l1W17,
+          l2W15, l2W16, l2W17
+        ] = await Promise.all([
+          fetchJson(`${SLEEPER_BASE}/state/nfl`).catch(() => ({ week: 15, season_type: 'regular', season: '2025' })),
+          fetchJson(`${SLEEPER_BASE}/league/${p1Id}`),
+          fetchJson(`${SLEEPER_BASE}/league/${p1Id}/rosters`),
+          fetchJson(`${SLEEPER_BASE}/league/${p1Id}/users`),
+          fetchJson(`${SLEEPER_BASE}/league/${p2Id}`),
+          fetchJson(`${SLEEPER_BASE}/league/${p2Id}/rosters`),
+          fetchJson(`${SLEEPER_BASE}/league/${p2Id}/users`),
+          fetchJson(`${SLEEPER_BASE}/league/${p1Id}/matchups/15`).catch(() => []),
+          fetchJson(`${SLEEPER_BASE}/league/${p1Id}/matchups/16`).catch(() => []),
+          fetchJson(`${SLEEPER_BASE}/league/${p1Id}/matchups/17`).catch(() => []),
+          fetchJson(`${SLEEPER_BASE}/league/${p2Id}/matchups/15`).catch(() => []),
+          fetchJson(`${SLEEPER_BASE}/league/${p2Id}/matchups/16`).catch(() => []),
+          fetchJson(`${SLEEPER_BASE}/league/${p2Id}/matchups/17`).catch(() => []),
+        ]);
+
+        state.nflState = nflState || { week: 15, season_type: 'regular' };
+        state.leagues[1] = l1Info;
+        state.leagues[2] = l2Info;
+
+        // Index weekly matchups by roster_id
+        state.matchups[15][1] = indexMatchupsByRoster(l1W15);
+        state.matchups[16][1] = indexMatchupsByRoster(l1W16);
+        state.matchups[17][1] = indexMatchupsByRoster(l1W17);
+        state.matchups[15][2] = indexMatchupsByRoster(l2W15);
+        state.matchups[16][2] = indexMatchupsByRoster(l2W16);
+        state.matchups[17][2] = indexMatchupsByRoster(l2W17);
+
+        // Normalize & sort teams for Pool 1 and Pool 2
+        const pool1Teams = buildPoolTeams(1, l1Rosters, l1Users);
+        const pool2Teams = buildPoolTeams(2, l2Rosters, l2Users);
+
+        state.teams = [...pool1Teams, ...pool2Teams];
+        state.teamsByKey = {};
+        state.teams.forEach(t => {
+          state.teamsByKey[t.key] = t;
+        });
+
+        // Update UI headers & render all views
+        updateHeaderMetadata();
+        renderAllViews();
+
+        document.getElementById('loadingSkeleton').classList.add('hidden');
+        document.getElementById(`view-${state.activeTab}`).classList.remove('hidden');
+
+        const now = new Date();
+        document.getElementById('lastUpdatedText').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        if (isManualRefresh) {
+          showToast('Live Sleeper scores & standings updated.', 'success');
+        }
+      } catch (err) {
+        console.error('Error fetching Sleeper data:', err);
+        document.getElementById('loadingSkeleton').classList.add('hidden');
+        document.getElementById('errorBanner').classList.remove('hidden');
+        document.getElementById('errorBannerMsg').textContent = `Could not fetch data for Pool 1 (${state.config.pool1Id}) or Pool 2 (${state.config.pool2Id}). Check your connection or League IDs.`;
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    function indexMatchupsByRoster(matchupList) {
+      const map = {};
+      if (!Array.isArray(matchupList)) return map;
+      matchupList.forEach(m => {
+        if (m && m.roster_id != null) {
+          const pts = m.custom_points !== null && m.custom_points !== undefined ? Number(m.custom_points) : Number(m.points || 0);
+          map[m.roster_id] = {
+            ...m,
+            resolvedPoints: pts
+          };
+        }
+      });
+      return map;
+    }
+
+    function buildPoolTeams(poolNum, rosters, users) {
+      const userMap = {};
+      (users || []).forEach(u => {
+        userMap[u.user_id] = u;
+      });
+
+      const normalized = (rosters || []).map(r => {
+        const owner = userMap[r.owner_id] || {};
+        const meta = owner.metadata || {};
+        const settings = r.settings || {};
+
+        const teamName = (meta.team_name && meta.team_name.trim()) ? meta.team_name.trim() : (owner.display_name || `Team ${r.roster_id}`);
+        const managerName = owner.display_name || 'Unassigned Manager';
+        const avatarId = meta.avatar || owner.avatar || null;
+        const avatarUrl = avatarId
+          ? (avatarId.startsWith('http') ? avatarId : `https://sleepercdn.com/avatars/thumbs/${avatarId}`)
+          : null;
+
+        const wins = Number(settings.wins || 0);
+        const losses = Number(settings.losses || 0);
+        const ties = Number(settings.ties || 0);
+        const pf = Number(settings.fpts || 0) + (Number(settings.fpts_decimal || 0) / 100);
+        const pa = Number(settings.fpts_against || 0) + (Number(settings.fpts_against_decimal || 0) / 100);
+
+        return {
+          key: `${poolNum}-${r.roster_id}`,
+          pool: poolNum,
+          rosterId: r.roster_id,
+          ownerId: r.owner_id,
+          teamName,
+          managerName,
+          avatarUrl,
+          initials: getInitials(teamName),
+          wins,
+          losses,
+          ties,
+          pf,
+          pa,
+          poolRank: 0,
+          playoffSeed: null, // 1..6 if qualified
+        };
+      });
+
+      // Sort pool standings: Wins (desc) -> Ties (desc) -> PF (desc)
+      normalized.sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        if (b.ties !== a.ties) return b.ties - a.ties;
+        return b.pf - a.pf;
+      });
+
+      normalized.forEach((team, idx) => {
+        team.poolRank = idx + 1;
+      });
+
+      return normalized;
+    }
+
+    // =========================================================================
+    // 4. UNIFIED PLAYOFF SEEDING & BRACKET ENGINE
+    // =========================================================================
+    function computeUnifiedPlayoffs() {
+      // Clear previous seeds
+      state.teams.forEach(t => { t.playoffSeed = null; });
+
+      const pool1 = state.teams.filter(t => t.pool === 1).sort((a, b) => a.poolRank - b.poolRank);
+      const pool2 = state.teams.filter(t => t.pool === 2).sort((a, b) => a.poolRank - b.poolRank);
+
+      const p1First = pool1[0];
+      const p2First = pool2[0];
+
+      // Seeds #1 & #2: The two Pool #1 seeds, ordered by Regular Season PF
+      const topTwo = [p1First, p2First].filter(Boolean).sort((a, b) => b.pf - a.pf);
+      if (topTwo[0]) topTwo[0].playoffSeed = 1;
+      if (topTwo[1]) topTwo[1].playoffSeed = 2;
+
+      // Seeds #3, #4, #5, #6: Remaining 4 qualifiers (Pool #2 & #3 from each pool), ranked strictly by PF
+      const wildcardPool = [
+        pool1[1], pool1[2],
+        pool2[1], pool2[2]
+      ].filter(Boolean).sort((a, b) => b.pf - a.pf);
+
+      wildcardPool.forEach((team, idx) => {
+        team.playoffSeed = idx + 3; // 3, 4, 5, 6
+      });
+
+      const autoSeeds = {
+        1: topTwo[0] || null,
+        2: topTwo[1] || null,
+        3: wildcardPool[0] || null,
+        4: wildcardPool[1] || null,
+        5: wildcardPool[2] || null,
+        6: wildcardPool[3] || null,
+      };
+
+      const ovr = state.config.overrides;
+      const resolveSlot = (overrideKey, fallbackTeam) => {
+        const val = ovr[overrideKey];
+        if (val && val !== 'auto' && state.teamsByKey[val]) {
+          return state.teamsByKey[val];
+        }
+        return fallbackTeam;
+      };
+
+      // Bye teams
+      const bye1Team = resolveSlot('bye1', autoSeeds[1]);
+      const bye2Team = resolveSlot('bye2', autoSeeds[2]);
+
+      // Quarterfinal 1: #3 vs #6
+      const qf1Top = resolveSlot('qf1_top', autoSeeds[3]);
+      const qf1Bot = resolveSlot('qf1_bot', autoSeeds[6]);
+      const qf1Eval = evaluateMatchup(15, qf1Top, qf1Bot, ovr.qf1_win);
+
+      // Quarterfinal 2: #4 vs #5
+      const qf2Top = resolveSlot('qf2_top', autoSeeds[4]);
+      const qf2Bot = resolveSlot('qf2_bot', autoSeeds[5]);
+      const qf2Eval = evaluateMatchup(15, qf2Top, qf2Bot, ovr.qf2_win);
+
+      // Determine default Semifinal opponents based on Fixed vs Re-Seed mode
+      let defaultSf1Bot = qf2Eval.winner; // Fixed: #1 plays Winner of #4/#5
+      let defaultSf2Bot = qf1Eval.winner; // Fixed: #2 plays Winner of #3/#6
+      let sf1Placeholder = 'Winner of #4 vs #5';
+      let sf2Placeholder = 'Winner of #3 vs #6';
+
+      if (state.config.reseedMode === 'reseed') {
+        sf1Placeholder = 'Lowest Remaining Seed';
+        sf2Placeholder = 'Highest Remaining Seed';
+        if (qf1Eval.winner && qf2Eval.winner) {
+          const s1 = qf1Eval.winner.playoffSeed || 99;
+          const s2 = qf2Eval.winner.playoffSeed || 99;
+          if (s1 > s2) {
+            defaultSf1Bot = qf1Eval.winner;
+            defaultSf2Bot = qf2Eval.winner;
+          } else {
+            defaultSf1Bot = qf2Eval.winner;
+            defaultSf2Bot = qf1Eval.winner;
+          }
+        }
+      }
+
+      // Semifinal 1 (Week 16)
+      const sf1Top = resolveSlot('sf1_top', bye1Team);
+      const sf1Bot = resolveSlot('sf1_bot', defaultSf1Bot);
+      const sf1Eval = evaluateMatchup(16, sf1Top, sf1Bot, ovr.sf1_win);
+
+      // Semifinal 2 (Week 16)
+      const sf2Top = resolveSlot('sf2_top', bye2Team);
+      const sf2Bot = resolveSlot('sf2_bot', defaultSf2Bot);
+      const sf2Eval = evaluateMatchup(16, sf2Top, sf2Bot, ovr.sf2_win);
+
+      // Championship (Week 17)
+      const finalTop = resolveSlot('final_top', sf1Eval.winner);
+      const finalBot = resolveSlot('final_bot', sf2Eval.winner);
+      const finalEval = evaluateMatchup(17, finalTop, finalBot, ovr.final_win);
+
+      return {
+        autoSeeds,
+        bye1: { team: bye1Team, seedLabel: '#1 Seed Bye', week15Pts: getTeamWeekPoints(bye1Team, 15) },
+        bye2: { team: bye2Team, seedLabel: '#2 Seed Bye', week15Pts: getTeamWeekPoints(bye2Team, 15) },
+        qf1: {
+          id: 'qf1',
+          week: 15,
+          title: 'Quarterfinal A • #3 vs #6',
+          top: qf1Top,
+          bot: qf1Bot,
+          topPlaceholder: '#3 Seed',
+          botPlaceholder: '#6 Seed',
+          ...qf1Eval
+        },
+        qf2: {
+          id: 'qf2',
+          week: 15,
+          title: 'Quarterfinal B • #4 vs #5',
+          top: qf2Top,
+          bot: qf2Bot,
+          topPlaceholder: '#4 Seed',
+          botPlaceholder: '#5 Seed',
+          ...qf2Eval
+        },
+        sf1: {
+          id: 'sf1',
+          week: 16,
+          title: 'Semifinal 1',
+          top: sf1Top,
+          bot: sf1Bot,
+          topPlaceholder: '#1 Seed (Bye)',
+          botPlaceholder: sf1Placeholder,
+          ...sf1Eval
+        },
+        sf2: {
+          id: 'sf2',
+          week: 16,
+          title: 'Semifinal 2',
+          top: sf2Top,
+          bot: sf2Bot,
+          topPlaceholder: '#2 Seed (Bye)',
+          botPlaceholder: sf2Placeholder,
+          ...sf2Eval
+        },
+        final: {
+          id: 'final',
+          week: 17,
+          title: 'Unified Championship',
+          top: finalTop,
+          bot: finalBot,
+          topPlaceholder: 'Semifinal 1 Winner',
+          botPlaceholder: 'Semifinal 2 Winner',
+          ...finalEval
+        }
+      };
+    }
+
+    function getTeamWeekPoints(team, week) {
+      if (!team) return 0;
+      const m = state.matchups[week]?.[team.pool]?.[team.rosterId];
+      return m ? m.resolvedPoints : 0;
+    }
+
+    function evaluateMatchup(week, topTeam, botTeam, forcedWinnerMode) {
+      const topScore = getTeamWeekPoints(topTeam, week);
+      const botScore = getTeamWeekPoints(botTeam, week);
+      const currentWeek = Number(state.nflState.week || 15);
+      const seasonType = state.nflState.season_type || 'regular';
+
+      // Determine status: 'scheduled' | 'live' | 'final'
+      let status = 'scheduled';
+      if (seasonType === 'post' || currentWeek > week) {
+        status = 'final';
+      } else if (currentWeek === week && (topScore > 0 || botScore > 0)) {
+        status = 'live';
+      } else if (topScore > 0 || botScore > 0) {
+        status = 'final';
+      }
+
+      let winner = null;
+      let leader = null;
+
+      if (topTeam && botTeam) {
+        if (forcedWinnerMode === 'top') {
+          winner = topTeam;
+          leader = topTeam;
+          status = 'final';
+        } else if (forcedWinnerMode === 'bot') {
+          winner = botTeam;
+          leader = botTeam;
+          status = 'final';
+        } else {
+          if (topScore > botScore) leader = topTeam;
+          else if (botScore > topScore) leader = botTeam;
+          else if (topScore === botScore && topScore > 0) {
+            // Regular season PF tiebreaker
+            leader = topTeam.pf >= botTeam.pf ? topTeam : botTeam;
+          }
+
+          if (status === 'final' && (topScore > 0 || botScore > 0)) {
+            winner = leader;
+          }
+        }
+      }
+
+      return {
+        topScore,
+        botScore,
+        status,
+        leader,
+        winner,
+        isForced: forcedWinnerMode && forcedWinnerMode !== 'auto'
+      };
+    }
+
+    // =========================================================================
+    // 5. RENDERING FUNCTIONS
+    // =========================================================================
+    function updateHeaderMetadata() {
+      const l1Name = state.leagues[1]?.name || 'Pool 1';
+      const l2Name = state.leagues[2]?.name || 'Pool 2';
+      const season = state.leagues[1]?.season || state.nflState.season || '';
+
+      document.getElementById('tournamentTitle').textContent = `${season} Unified Championship Hub`;
+      document.getElementById('tournamentSubtitle').textContent = `${l1Name} vs. ${l2Name} • Weeks 15–17 Playoffs`;
+
+      document.getElementById('pool1ShortName').textContent = `Pool 1: ${l1Name}`;
+      document.getElementById('pool2ShortName').textContent = `Pool 2: ${l2Name}`;
+      document.getElementById('pool1Title').textContent = l1Name;
+      document.getElementById('pool2Title').textContent = l2Name;
+      document.getElementById('pool1Meta').textContent = `Pool 1 • League ID: ${state.config.pool1Id}`;
+      document.getElementById('pool2Meta').textContent = `Pool 2 • League ID: ${state.config.pool2Id}`;
+      document.getElementById('footerPool1').textContent = state.config.pool1Id;
+      document.getElementById('footerPool2').textContent = state.config.pool2Id;
+
+      const wk = state.nflState.week || 15;
+      const st = (state.nflState.season_type || 'regular').toUpperCase();
+      document.getElementById('nflStateBadge').innerHTML = `
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        NFL Week ${wk} (${st})
+      `;
+
+      // Update reseed UI labels
+      const isReseed = state.config.reseedMode === 'reseed';
+      document.getElementById('bracketModePill').textContent = isReseed ? 'Dynamic Re-Seeding' : 'Fixed Bracket';
+      document.getElementById('reseedRuleSummary').innerHTML = isReseed
+        ? '<strong>Week 16 Semifinals (Re-Seeded):</strong> #1 plays lowest remaining seed; #2 plays highest remaining seed.'
+        : '<strong>Week 16 Semifinals (Fixed):</strong> #1 vs. Winner of #4/#5 &amp; #2 vs. Winner of #3/#6.';
+
+      // Show override banner if any manual slot override is set
+      const hasOverride = Object.values(state.config.overrides).some(v => v !== 'auto');
+      document.getElementById('overrideActiveBanner').classList.toggle('hidden', !hasOverride);
+    }
+
+    function renderAllViews() {
+      state.currentBracket = computeUnifiedPlayoffs();
+      renderBracketView(state.currentBracket);
+      renderTop6SeedsTable(state.currentBracket.autoSeeds);
+      renderPoolStandings(1, 'pool1TableBody');
+      renderPoolStandings(2, 'pool2TableBody');
+      renderCombinedLeaderboard();
+    }
+
+    function renderBracketView(bracket) {
+      const container = document.getElementById('bracketGrid');
+
+      container.innerHTML = `
+        <!-- COLUMN 1: WEEK 15 QUARTERFINALS & BYES -->
+        <div class="space-y-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Round 1 • Week 15</span>
+            <span class="text-[11px] font-semibold text-slate-400">Quarterfinals</span>
+          </div>
+
+          <!-- Top Half: #1 Seed Bye + QF2 (#4 vs #5) -->
+          <div class="space-y-3">
+            ${renderByeCardHtml(bracket.bye1, 1)}
+            ${renderMatchupCardHtml(bracket.qf2)}
+          </div>
+
+          <!-- Bottom Half: #2 Seed Bye + QF1 (#3 vs #6) -->
+          <div class="space-y-3 pt-2">
+            ${renderByeCardHtml(bracket.bye2, 2)}
+            ${renderMatchupCardHtml(bracket.qf1)}
+          </div>
+        </div>
+
+        <!-- COLUMN 2: WEEK 16 SEMIFINALS -->
+        <div class="space-y-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400">Round 2 • Week 16</span>
+            <span class="text-[11px] font-semibold text-slate-400">Semifinals</span>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-around gap-6 py-2">
+            ${renderMatchupCardHtml(bracket.sf1)}
+            ${renderMatchupCardHtml(bracket.sf2)}
+          </div>
+        </div>
+
+        <!-- COLUMN 3: WEEK 17 CHAMPIONSHIP -->
+        <div class="space-y-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Finals • Week 17</span>
+            <span class="text-[11px] font-semibold text-slate-400">Championship</span>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-center gap-4">
+            ${renderChampionshipBannerHtml(bracket.final)}
+            ${renderMatchupCardHtml(bracket.final, true)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderByeCardHtml(byeData, seedNum) {
+      const team = byeData.team;
+      if (!team) {
+        return `
+          <div class="rounded-2xl bg-slate-900/60 border border-dashed border-slate-800 p-3.5 text-xs text-slate-500">
+            #${seedNum} Seed Bye • Waiting on Pool Standings
+          </div>
+        `;
+      }
+      const poolBadge = team.pool === 1
+        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">P1</span>`
+        : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">P2</span>`;
+
+      return `
+        <div class="rounded-2xl bg-gradient-to-r from-amber-950/30 via-slate-900 to-slate-900 border border-amber-500/30 p-3.5 shadow-md">
+          <div class="flex items-center justify-between text-[11px] mb-2">
+            <span class="font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300">#${seedNum} SEED</span>
+              First-Round Bye
+            </span>
+            <span class="text-slate-400 font-mono" title="Week 15 Bye Score">Wk 15: ${byeData.week15Pts.toFixed(2)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderAvatarHtml(team, 'w-8 h-8 text-xs')}
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white truncate flex items-center gap-1.5">
+                  <span class="truncate">${escapeHtml(team.teamName)}</span>
+                  ${poolBadge}
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(team.managerName)} • ${team.pf.toFixed(2)} PF</div>
+              </div>
+            </div>
+            <span class="shrink-0 px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-bold">ADVANCES</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMatchupCardHtml(matchup, isChampionship = false) {
+      const borderClass = isChampionship
+        ? 'border-amber-500/50 shadow-xl shadow-amber-950/20'
+        : 'border-slate-800 hover:border-slate-600 shadow-lg';
+
+      let statusPill = '';
+      if (matchup.status === 'live') {
+        statusPill = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>LIVE • WK ${matchup.week}</span>`;
+      } else if (matchup.status === 'final') {
+        statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">FINAL • WK ${matchup.week}</span>`;
+      } else {
+        statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800/80 text-slate-400 border border-slate-700/80">SCHEDULED • WK ${matchup.week}</span>`;
+      }
+
+      const clickable = matchup.top || matchup.bot;
+      const clickAttr = clickable ? `onclick="openMatchupModal('${matchup.id}')"` : '';
+
+      return `
+        <div ${clickAttr} class="rounded-2xl bg-slate-900 border ${borderClass} overflow-hidden transition group ${clickable ? 'cursor-pointer' : ''}">
+          <!-- Card Top Bar -->
+          <div class="px-3.5 py-2 bg-slate-950/60 border-b border-slate-800/80 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-300 truncate">${escapeHtml(matchup.title)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${matchup.isForced ? '<span class="text-[10px] font-bold text-amber-400" title="Commissioner Override Applied">★</span>' : ''}
+              ${statusPill}
+            </div>
+          </div>
+
+          <!-- Team Rows -->
+          <div class="divide-y divide-slate-800/70">
+            ${renderMatchupTeamRowHtml(matchup.top, matchup.topScore, matchup.topPlaceholder, matchup)}
+            ${renderMatchupTeamRowHtml(matchup.bot, matchup.botScore, matchup.botPlaceholder, matchup)}
+          </div>
+
+          <!-- Card Footer Action Hint -->
+          ${clickable ? `
+            <div class="px-3.5 py-1.5 bg-slate-950/40 border-t border-slate-800/50 flex items-center justify-between text-[11px] text-slate-400 group-hover:text-emerald-400 transition">
+              <span>Inspect Week ${matchup.week} Lineups</span>
+              <span>→</span>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderMatchupTeamRowHtml(team, score, placeholder, matchup) {
+      if (!team) {
+        return `
+          <div class="px-3.5 py-3 flex items-center justify-between gap-2 opacity-60">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-slate-500">?</div>
+              <div>
+                <div class="text-xs font-semibold text-slate-400 italic">${escapeHtml(placeholder)}</div>
+                <div class="text-[10px] text-slate-500">TBD</div>
+              </div>
+            </div>
+            <span class="font-mono text-sm font-bold text-slate-600">--</span>
+          </div>
+        `;
+      }
+
+      const isWinner = matchup.winner && matchup.winner.key === team.key;
+      const isLeader = matchup.leader && matchup.leader.key === team.key && (matchup.topScore > 0 || matchup.botScore > 0);
+      const isLoser = matchup.status === 'final' && matchup.winner && matchup.winner.key !== team.key;
+
+      const rowBg = isWinner ? 'bg-emerald-950/20' : '';
+      const scoreColor = isWinner || isLeader ? 'text-emerald-400' : (isLoser ? 'text-slate-500' : 'text-slate-200');
+      const nameColor = isLoser ? 'text-slate-400' : 'text-white';
+
+      const poolTag = team.pool === 1
+        ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">P1</span>`
+        : `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">P2</span>`;
+
+      const seedTag = team.playoffSeed
+        ? `<span class="text-[11px] font-mono font-extrabold text-amber-400 mr-1">#${team.playoffSeed}</span>`
+        : '';
+
+      return `
+        <div class="px-3.5 py-3 flex items-center justify-between gap-2 ${rowBg}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${renderAvatarHtml(team, 'w-8 h-8 text-xs')}
+            <div class="min-w-0">
+              <div class="text-sm font-bold ${nameColor} truncate flex items-center gap-1">
+                ${seedTag}
+                <span class="truncate">${escapeHtml(team.teamName)}</span>
+                ${poolTag}
+              </div>
+              <div class="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
+                <span>${escapeHtml(team.managerName)}</span>
+                ${isWinner ? '<span class="text-[10px] font-extrabold text-emerald-400 uppercase">• Winner</span>' : ''}
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-mono text-base font-extrabold ${scoreColor}">${score.toFixed(2)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderChampionshipBannerHtml(finalMatchup) {
+      const champ = finalMatchup.winner;
+      if (!champ) {
+        return `
+          <div class="rounded-2xl bg-gradient-to-br from-amber-500/10 via-slate-900 to-slate-900 border border-amber-500/25 p-4 text-center space-y-1.5">
+            <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 mx-auto">
+              🏆
+            </div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Unified League Trophy</div>
+            <p class="text-[11px] text-slate-400">Crowned at the conclusion of Week 17</p>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="rounded-2xl bg-gradient-to-br from-amber-500/25 via-amber-900/20 to-slate-900 border border-amber-400/60 p-4 text-center space-y-2 shadow-xl shadow-amber-950/30">
+          <div class="text-2xl">🏆</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">Tournament Champion</div>
+          <div class="text-lg font-black text-white">${escapeHtml(champ.teamName)}</div>
+          <div class="text-xs text-amber-200/80">${escapeHtml(champ.managerName)} • Pool ${champ.pool}</div>
+        </div>
+      `;
+    }
+
+    function renderTop6SeedsTable(autoSeeds) {
+      const tbody = document.getElementById('top6SeedsTableBody');
+      const rows = [1, 2, 3, 4, 5, 6].map(seed => {
+        const t = autoSeeds[seed];
+        if (!t) return '';
+        const isBye = seed <= 2;
+        const poolPill = t.pool === 1
+          ? `<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">Pool 1</span>`
+          : `<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">Pool 2</span>`;
+
+        const seedBadge = isBye
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono text-xs font-extrabold">#${seed} BYE</span>`
+          : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-xs font-extrabold">#${seed}</span>`;
+
+        const round1Status = isBye
+          ? `<span class="text-xs font-bold text-amber-300">First-Round Bye → Wk 16</span>`
+          : (seed === 3 ? `<span class="text-xs text-slate-300">vs. #6 Seed (Wk 15)</span>`
+            : seed === 6 ? `<span class="text-xs text-slate-300">vs. #3 Seed (Wk 15)</span>`
+            : seed === 4 ? `<span class="text-xs text-slate-300">vs. #5 Seed (Wk 15)</span>`
+            : `<span class="text-xs text-slate-300">vs. #4 Seed (Wk 15)</span>`);
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 px-4 whitespace-nowrap">${seedBadge}</td>
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2.5">
+                ${renderAvatarHtml(t, 'w-8 h-8 text-xs')}
+                <div>
+                  <div class="font-bold text-white">${escapeHtml(t.teamName)}</div>
+                  <div class="text-xs text-slate-400">${escapeHtml(t.managerName)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">${poolPill}</td>
+            <td class="py-3 px-4 text-center font-mono text-xs text-slate-300">#${t.poolRank} in Pool</td>
+            <td class="py-3 px-4 text-center font-mono text-xs text-slate-200">${formatRecord(t)}</td>
+            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-400">${t.pf.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">${round1Status}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.innerHTML = rows || `<tr><td colspan="7" class="py-6 text-center text-slate-500">No playoff teams resolved yet.</td></tr>`;
+    }
+
+    function renderPoolStandings(poolNum, tbodyId) {
+      const tbody = document.getElementById(tbodyId);
+      const poolTeams = state.teams
+        .filter(t => t.pool === poolNum)
+        .sort((a, b) => a.poolRank - b.poolRank);
+
+      tbody.innerHTML = poolTeams.map(t => {
+        const isQualifier = t.poolRank <= 3;
+        const rowHighlight = t.poolRank === 1
+          ? 'bg-amber-950/15'
+          : (isQualifier ? 'bg-emerald-950/10' : '');
+
+        let statusBadge = '';
+        if (t.poolRank === 1) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">#1 BYE (SEED #${t.playoffSeed})</span>`;
+        } else if (isQualifier) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">PLAYOFFS (#${t.playoffSeed})</span>`;
+        } else {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700/80 whitespace-nowrap">OUT</span>`;
+        }
+
+        return `
+          <tr class="${rowHighlight} hover:bg-slate-800/40 transition">
+            <td class="py-3 px-3 text-center font-mono font-bold ${isQualifier ? 'text-emerald-400' : 'text-slate-500'}">${t.poolRank}</td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                ${renderAvatarHtml(t, 'w-8 h-8 text-xs')}
+                <div class="min-w-0">
+                  <div class="font-bold text-white truncate max-w-[160px] sm:max-w-[220px]">${escapeHtml(t.teamName)}</div>
+                  <div class="text-xs text-slate-400 truncate">${escapeHtml(t.managerName)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-center font-mono text-xs font-semibold text-slate-200 whitespace-nowrap">${formatRecord(t)}</td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-white">${t.pf.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs text-slate-400 hidden sm:table-cell">${t.pa.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setCombinedSort(mode) {
+      state.combinedSort = mode;
+      const pfBtn = document.getElementById('sortCombinedPf');
+      const winBtn = document.getElementById('sortCombinedWins');
+      if (mode === 'pf') {
+        pfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 cursor-pointer';
+        winBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer';
+      } else {
+        winBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 cursor-pointer';
+        pfBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer';
+      }
+      renderCombinedLeaderboard();
+    }
+
+    function renderCombinedLeaderboard() {
+      const tbody = document.getElementById('combinedTableBody');
+      const sorted = [...state.teams].sort((a, b) => {
+        if (state.combinedSort === 'wins') {
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          if (b.ties !== a.ties) return b.ties - a.ties;
+          return b.pf - a.pf;
+        }
+        return b.pf - a.pf;
+      });
+
+      tbody.innerHTML = sorted.map((t, idx) => {
+        const poolPill = t.pool === 1
+          ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">Pool 1</span>`
+          : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">Pool 2</span>`;
+
+        const seedPill = t.playoffSeed
+          ? `<span class="px-2.5 py-0.5 rounded-md text-xs font-extrabold ${t.playoffSeed <= 2 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">Seed #${t.playoffSeed}</span>`
+          : `<span class="text-xs text-slate-500">—</span>`;
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 px-4 text-center font-mono font-bold text-slate-400">${idx + 1}</td>
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2.5">
+                ${renderAvatarHtml(t, 'w-8 h-8 text-xs')}
+                <div>
+                  <div class="font-bold text-white">${escapeHtml(t.teamName)}</div>
+                  <div class="text-xs text-slate-400">${escapeHtml(t.managerName)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-4">${poolPill}</td>
+            <td class="py-3 px-4 text-center font-mono text-xs text-slate-300">#${t.poolRank}</td>
+            <td class="py-3 px-4 text-center font-mono text-xs text-slate-200">${formatRecord(t)}</td>
+            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-400">${t.pf.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right font-mono text-xs text-slate-400 hidden md:table-cell">${t.pa.toFixed(2)}</td>
+            <td class="py-3 px-4 text-right">${seedPill}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. MATCHUP LINEUP MODAL (LAZY FETCHES /players/nfl)
+    // =========================================================================
+    async function ensurePlayersLoaded() {
+      if (state.playersCache) return state.playersCache;
+
+      // Check sessionStorage first so subsequent clicks are instant
+      try {
+        const cached = sessionStorage.getItem('sleeper_nfl_players_min_v1');
+        if (cached) {
+          state.playersCache = JSON.parse(cached);
+          return state.playersCache;
+        }
+      } catch (e) {}
+
+      const allPlayers = await fetchJson(`${SLEEPER_BASE}/players/nfl`);
+      // Compress to only essential fields (name, pos, team) to keep memory tiny
+      const minimal = {};
+      for (const [id, p] of Object.entries(allPlayers || {})) {
+        if (p) {
+          minimal[id] = {
+            n: p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim() || id,
+            p: p.position || '',
+            t: p.team || 'FA'
+          };
+        }
+      }
+      state.playersCache = minimal;
+      try {
+        sessionStorage.setItem('sleeper_nfl_players_min_v1', JSON.stringify(minimal));
+      } catch (e) {}
+      return minimal;
+    }
+
+    async function openMatchupModal(matchupId) {
+      const bracket = state.currentBracket;
+      if (!bracket || !bracket[matchupId]) return;
+      const m = bracket[matchupId];
+
+      const modal = document.getElementById('matchupModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('modalMatchupRound').textContent = `Week ${m.week} Playoff Matchup`;
+      document.getElementById('modalMatchupTitle').textContent = m.title;
+
+      // Render top scoreboard
+      document.getElementById('modalScoreboard').innerHTML = `
+        <div class="grid grid-cols-3 items-center gap-2 text-center">
+          <div class="flex flex-col items-center gap-1.5">
+            ${m.top ? renderAvatarHtml(m.top, 'w-11 h-11 text-sm') : '<div class="w-11 h-11 rounded-full bg-slate-800"></div>'}
+            <div class="text-xs sm:text-sm font-bold text-white line-clamp-1">${m.top ? escapeHtml(m.top.teamName) : m.topPlaceholder}</div>
+            <div class="text-[11px] text-slate-400">${m.top ? `Pool ${m.top.pool} • ${escapeHtml(m.top.managerName)}` : 'TBD'}</div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-center gap-2 sm:gap-4 font-mono text-xl sm:text-2xl font-black">
+              <span class="${m.topScore >= m.botScore && m.topScore > 0 ? 'text-emerald-400' : 'text-white'}">${m.topScore.toFixed(2)}</span>
+              <span class="text-slate-600 text-sm">VS</span>
+              <span class="${m.botScore > m.topScore ? 'text-emerald-400' : 'text-white'}">${m.botScore.toFixed(2)}</span>
+            </div>
+            <div class="text-[11px] uppercase tracking-wider font-bold text-slate-400">Week ${m.week} Score</div>
+          </div>
+
+          <div class="flex flex-col items-center gap-1.5">
+            ${m.bot ? renderAvatarHtml(m.bot, 'w-11 h-11 text-sm') : '<div class="w-11 h-11 rounded-full bg-slate-800"></div>'}
+            <div class="text-xs sm:text-sm font-bold text-white line-clamp-1">${m.bot ? escapeHtml(m.bot.teamName) : m.botPlaceholder}</div>
+            <div class="text-[11px] text-slate-400">${m.bot ? `Pool ${m.bot.pool} • ${escapeHtml(m.bot.managerName)}` : 'TBD'}</div>
+          </div>
+        </div>
+      `;
+
+      const body = document.getElementById('modalLineupBody');
+      body.innerHTML = `
+        <div class="py-12 text-center space-y-2">
+          <div class="w-7 h-7 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p class="text-xs text-slate-400">Loading NFL player names & Week ${m.week} box scores...</p>
+        </div>
+      `;
+
+      try {
+        const players = await ensurePlayersLoaded();
+        const topMatchup = m.top ? state.matchups[m.week]?.[m.top.pool]?.[m.top.rosterId] : null;
+        const botMatchup = m.bot ? state.matchups[m.week]?.[m.bot.pool]?.[m.bot.rosterId] : null;
+
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            ${renderTeamRosterColumnHtml(m.top, topMatchup, players, m.topPlaceholder)}
+            ${renderTeamRosterColumnHtml(m.bot, botMatchup, players, m.botPlaceholder)}
+          </div>
+        `;
+      } catch (err) {
+        body.innerHTML = `<div class="py-8 text-center text-xs text-rose-400">Unable to load detailed player breakdown right now.</div>`;
+      }
+    }
+
+    function renderTeamRosterColumnHtml(team, matchupObj, playersDb, placeholder) {
+      if (!team) {
+        return `
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-6 text-center text-xs text-slate-500">
+            ${escapeHtml(placeholder)} not yet determined.
+          </div>
+        `;
+      }
+
+      if (!matchupObj || !Array.isArray(matchupObj.starters)) {
+        return `
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-6 text-center text-xs text-slate-400">
+            No lineup data submitted yet in Sleeper for ${escapeHtml(team.teamName)}.
+          </div>
+        `;
+      }
+
+      const ptsMap = matchupObj.players_points || {};
+      const starters = matchupObj.starters || [];
+      const allPlayers = matchupObj.players || [];
+      const bench = allPlayers.filter(pid => !starters.includes(pid));
+
+      const renderPlayerRow = (pid, isStarter) => {
+        if (!pid || pid === '0') {
+          return `
+            <div class="flex items-center justify-between py-2 px-3 text-xs text-slate-500 italic">
+              <span>Empty Roster Slot</span>
+              <span class="font-mono">0.00</span>
+            </div>
+          `;
+        }
+        const info = playersDb[pid] || { n: pid, p: 'FLEX', t: '' };
+        const pts = Number(ptsMap[pid] || 0);
+        const posColor = getPosBadgeColor(info.p);
+
+        return `
+          <div class="flex items-center justify-between py-2 px-3 text-xs ${isStarter ? '' : 'opacity-75'} hover:bg-slate-800/40">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-9 text-center py-0.5 rounded text-[10px] font-extrabold ${posColor} shrink-0">${escapeHtml(info.p)}</span>
+              <div class="truncate">
+                <span class="font-semibold text-slate-100">${escapeHtml(info.n)}</span>
+                <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(info.t)}</span>
+              </div>
+            </div>
+            <span class="font-mono font-bold ${pts > 0 ? 'text-white' : 'text-slate-500'} ml-2">${pts.toFixed(2)}</span>
+          </div>
+        `;
+      };
+
+      return `
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-bold text-white truncate">${escapeHtml(team.teamName)}</span>
+            <span class="text-[11px] font-mono text-emerald-400 font-bold">Total: ${matchupObj.resolvedPoints.toFixed(2)}</span>
+          </div>
+          <div class="px-3 py-1.5 bg-slate-900/50 text-[10px] font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800/60">
+            Starters (${starters.length})
+          </div>
+          <div class="divide-y divide-slate-800/50">
+            ${starters.map(pid => renderPlayerRow(pid, true)).join('')}
+          </div>
+          ${bench.length > 0 ? `
+            <div class="px-3 py-1.5 bg-slate-900/50 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-y border-slate-800/60">
+              Bench (${bench.length})
+            </div>
+            <div class="divide-y divide-slate-800/50">
+              ${bench.map(pid => renderPlayerRow(pid, false)).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function closeMatchupModal() {
+      const modal = document.getElementById('matchupModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 7. PASSWORD-PROTECTED COMMISSIONER CONTROL PANEL
+    // =========================================================================
+    function getStoredPin() {
+      return localStorage.getItem('sleeper_twopool_admin_pin') || '1234';
+    }
+
+    function isCommissionerUnlocked() {
+      return sessionStorage.getItem('sleeper_twopool_unlocked') === 'true';
+    }
+
+    function handleCommissionerClick() {
+      if (isCommissionerUnlocked()) {
+        openCommissionerPanel();
+      } else {
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinErrorText').classList.add('hidden');
+        const pinModal = document.getElementById('pinModal');
+        pinModal.classList.remove('hidden');
+        pinModal.classList.add('flex');
+        setTimeout(() => document.getElementById('pinInput').focus(), 50);
+      }
+    }
+
+    function closePinModal() {
+      const pinModal = document.getElementById('pinModal');
+      pinModal.classList.add('hidden');
+      pinModal.classList.remove('flex');
+    }
+
+    function submitPin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('pinInput').value.trim();
+      if (entered === getStoredPin()) {
+        sessionStorage.setItem('sleeper_twopool_unlocked', 'true');
+        closePinModal();
+        updateAdminButtonState();
+        openCommissionerPanel();
+      } else {
+        document.getElementById('pinErrorText').classList.remove('hidden');
+      }
+    }
+
+    function lockCommissioner() {
+      sessionStorage.removeItem('sleeper_twopool_unlocked');
+      updateAdminButtonState();
+      closeAdminModal();
+      showToast('Commissioner controls locked.', 'info');
+    }
+
+    function updateAdminButtonState() {
+      const unlocked = isCommissionerUnlocked();
+      document.getElementById('adminBtnLabel').textContent = unlocked ? 'Commissioner (Unlocked)' : 'Commissioner';
+    }
+
+    function openCommissionerPanel() {
+      // Populate general config fields
+      document.getElementById('cfgPool1Id').value = state.config.pool1Id;
+      document.getElementById('cfgPool2Id').value = state.config.pool2Id;
+      document.getElementById('cfgReseedMode').value = state.config.reseedMode;
+      document.getElementById('cfgAdminPin').value = getStoredPin();
+
+      // Build team options sorted by Pool & Rank
+      const sortedTeams = [...state.teams].sort((a, b) => {
+        if (a.pool !== b.pool) return a.pool - b.pool;
+        return a.poolRank - b.poolRank;
+      });
+
+      const optionsHtml = [
+        `<option value="auto">Auto-Seed / Auto-Advance (Default)</option>`,
+        ...sortedTeams.map(t => `<option value="${t.key}">[Pool ${t.pool} #${t.poolRank}] ${escapeHtml(t.teamName)} (${t.pf.toFixed(1)} PF)</option>`)
+      ].join('');
+
+      document.querySelectorAll('.override-select').forEach(sel => {
+        const key = sel.id.replace('ovr_', '');
+        sel.innerHTML = optionsHtml;
+        sel.value = state.config.overrides[key] || 'auto';
+      });
+
+      document.querySelectorAll('.winner-select').forEach(sel => {
+        const key = sel.id.replace('ovr_', '');
+        sel.value = state.config.overrides[key] || 'auto';
+      });
+
+      const adminModal = document.getElementById('adminModal');
+      adminModal.classList.remove('hidden');
+      adminModal.classList.add('flex');
+    }
+
+    function closeAdminModal() {
+      const adminModal = document.getElementById('adminModal');
+      adminModal.classList.add('hidden');
+      adminModal.classList.remove('flex');
+    }
+
+    function resetAllOverrides() {
+      document.querySelectorAll('.override-select').forEach(sel => { sel.value = 'auto'; });
+      document.querySelectorAll('.winner-select').forEach(sel => { sel.value = 'auto'; });
+      showToast('Reset all dropdowns to Auto. Click "Save & Apply Changes" to confirm.', 'info');
+    }
+
+    async function saveCommissionerSettings() {
+      const newP1 = document.getElementById('cfgPool1Id').value.trim() || DEFAULT_CONFIG.pool1Id;
+      const newP2 = document.getElementById('cfgPool2Id').value.trim() || DEFAULT_CONFIG.pool2Id;
+      const leaguesChanged = newP1 !== state.config.pool1Id || newP2 !== state.config.pool2Id;
+
+      state.config.pool1Id = newP1;
+      state.config.pool2Id = newP2;
+      state.config.reseedMode = document.getElementById('cfgReseedMode').value;
+
+      const newPin = document.getElementById('cfgAdminPin').value.trim();
+      if (newPin) {
+        localStorage.setItem('sleeper_twopool_admin_pin', newPin);
+      }
+
+      document.querySelectorAll('.override-select, .winner-select').forEach(sel => {
+        const key = sel.id.replace('ovr_', '');
+        state.config.overrides[key] = sel.value;
+      });
+
+      persistConfigToStorageAndHash();
+      closeAdminModal();
+
+      if (leaguesChanged) {
+        await loadAllData(false);
+      } else {
+        updateHeaderMetadata();
+        renderAllViews();
+      }
+      showToast('Commissioner bracket settings saved & applied!', 'success');
+    }
+
+    // =========================================================================
+    // 8. UI HELPERS, TABS, CLIPBOARD & TOASTS
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['bracket', 'pools', 'combined'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const view = document.getElementById(`view-${t}`);
+        if (t === tabName) {
+          btn.className = 'nav-tab whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-emerald-400 text-emerald-400 flex items-center gap-2 transition cursor-pointer';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'nav-tab whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition cursor-pointer';
+          view.classList.add('hidden');
+        }
+      });
+    }
+
+    function toggleRulesAccordion() {
+      state.rulesOpen = !state.rulesOpen;
+      const content = document.getElementById('rulesContent');
+      const chevron = document.getElementById('rulesChevron');
+      const label = document.getElementById('rulesToggleLabel');
+      if (state.rulesOpen) {
+        content.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+        label.textContent = 'Hide Rules';
+      } else {
+        content.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+        label.textContent = 'Show Rules';
+      }
+    }
+
+    function copyShareableUrl() {
+      persistConfigToStorageAndHash();
+      const url = window.location.href;
+      const tempInput = document.createElement('input');
+      tempInput.value = url;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('Tournament link copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Could not copy link automatically. Copy the address bar URL.', 'info');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200'
+        : 'bg-slate-900/95 border-slate-700 text-slate-200';
+
+      toast.className = `pointer-events-auto rounded-xl border ${colors} px-4 py-3 shadow-2xl text-xs font-semibold flex items-center justify-between gap-3 transition-all duration-300`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function renderAvatarHtml(team, sizeClasses = 'w-8 h-8 text-xs') {
+      const bgGradient = team.pool === 1
+        ? 'from-blue-600 to-indigo-700 text-blue-100 border-blue-400/30'
+        : 'from-purple-600 to-fuchsia-700 text-purple-100 border-purple-400/30';
+
+      if (team.avatarUrl) {
+        return `
+          <div class="relative ${sizeClasses} rounded-full shrink-0 overflow-hidden bg-gradient-to-br ${bgGradient} border flex items-center justify-center font-extrabold">
+            <img src="${escapeHtml(team.avatarUrl)}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+            <span>${escapeHtml(team.initials)}</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="${sizeClasses} rounded-full shrink-0 bg-gradient-to-br ${bgGradient} border flex items-center justify-center font-extrabold">
+          ${escapeHtml(team.initials)}
+        </div>
+      `;
+    }
+
+    function formatRecord(t) {
+      return t.ties > 0 ? `${t.wins}-${t.losses}-${t.ties}` : `${t.wins}-${t.losses}`;
+    }
+
+    function getInitials(name) {
+      const parts = (name || 'TM').trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+
+    function getPosBadgeColor(pos) {
+      switch (pos) {
+        case 'QB': return 'bg-rose-500/20 text-rose-300';
+        case 'RB': return 'bg-emerald-500/20 text-emerald-300';
+        case 'WR': return 'bg-sky-500/20 text-sky-300';
+        case 'TE': return 'bg-amber-500/20 text-amber-300';
+        case 'K': return 'bg-purple-500/20 text-purple-300';
+        case 'DEF': return 'bg-orange-500/20 text-orange-300';
+        default: return 'bg-slate-700 text-slate-300';
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Close modals when clicking backdrop
+    window.addEventListener('click', (e) => {
+      if (e.target.id === 'matchupModal') closeMatchupModal();
+      if (e.target.id === 'pinModal') closePinModal();
+      if (e.target.id === 'adminModal') closeAdminModal();
+    });
+
+    // Boot application
+    window.addEventListener('DOMContentLoaded', () => {
+      initConfig();
+      updateAdminButtonState();
+      loadAllData(false);
+    });
+  </script>
+</body>
+</html>
